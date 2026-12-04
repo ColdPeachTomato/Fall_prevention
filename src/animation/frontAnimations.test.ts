@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { getExercise } from '../data/exercises';
-import { BODY, FRONT_CHANNELS, FRONT_VECTORS } from './bodyModel';
-import { depthTone, FAR_FADE, faceShift, HAND_HIDDEN_LIMIT, handBite, mixColor, NEAR_SHADE, shadeByDepth, thighInset } from './drawFront';
+import { BODY, BODY_FRONT, FRONT_CHANNELS, FRONT_VECTORS } from './bodyModel';
+import { BAND_WIDTH, bandWidth, depthTone, FAR_FADE, faceShift, HAND_HIDDEN_LIMIT, handBite, mixColor, NEAR_SHADE, shadeByDepth, thighInset } from './drawFront';
 import { computeFrontFrame, frontFootContact, type FrontFrame } from './frontRig';
 import { ANIMATIONS, getAnimation } from './registry';
 import type { Vec } from './sideRig';
@@ -768,6 +768,37 @@ describe('S8 肩甲骨寄せ（動きの仕様との照合）', () => {
     expect(line && line.type === 'line' ? line.angle : null).toBe(90); // 水平の線
     expect(line?.from).toBe(0);
     expect(line?.to).toBe(anim.cycleSeconds);
+  });
+});
+
+// バンドが伸びている感じを出すため、伸びるほど細く、縮むほど太く描く（2026-12-04 利用者の指示）
+describe('S8 バンドの太さ（伸びるほど細く、縮むほど太く）', () => {
+  const rest = 2 * BODY_FRONT.shoulderHalf; // 肩幅に持ったときの、両手の間
+  const span = (f: FrontFrame) => dist(f.sk.r.hand, f.sk.l.hand);
+
+  for (const id of ['S8-back-L1', 'S8-back-L2']) {
+    it(id, () => {
+      const frames = framesOf(frontAnim(id));
+      // 肩幅に持った始めが、いちばん太い
+      expect(span(frames[0]!)).toBeCloseTo(rest, 6);
+      expect(bandWidth(frames[0]!.sk)).toBeCloseTo(BAND_WIDTH, 6);
+      // 両手の間が広いほど細く、狭いほど太い
+      const sorted = [...frames].sort((a, b) => span(a) - span(b));
+      for (let i = 1; i < sorted.length; i++) {
+        expect(bandWidth(sorted[i]!.sk), at(sorted[i]!)).toBeLessThanOrEqual(bandWidth(sorted[i - 1]!.sk) + 1e-12);
+      }
+      // 伸ばしている間は、絵の上の面積（幅 × 長さ）が変わらない
+      for (const f of frames) {
+        if (span(f) > rest) expect(bandWidth(f.sk) * span(f), at(f)).toBeCloseTo(BAND_WIDTH * rest, 9);
+      }
+      // 引き広げきったときは、はっきり細い（始めの 3 割ほど）
+      expect(bandWidth(sorted[sorted.length - 1]!.sk)).toBeLessThan(BAND_WIDTH * 0.35);
+    });
+  }
+
+  it('肩幅より狭くしても、始めより太くはならない', () => {
+    const hand = (x: number) => ({ hand: { x, y: 0.5 } });
+    expect(bandWidth({ r: hand(0.05), l: hand(-0.05) })).toBe(BAND_WIDTH);
   });
 });
 

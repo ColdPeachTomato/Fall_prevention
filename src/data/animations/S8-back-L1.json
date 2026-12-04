@@ -3,7 +3,7 @@
   "exercise": "S8",
   "level": 1,
   "view": "back",
-  "checked": true,
+  "checked": false,
   "cycleSeconds": 8,
   "root": {
     "mode": "seat",

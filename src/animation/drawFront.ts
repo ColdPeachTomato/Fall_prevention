@@ -3,6 +3,7 @@
 //   正面　：椅子 → 体幹 → 脚 → 腕（こちらに伸ばした腕が体の手前に来る）
 //   後ろ向き：脚 → 腕 → 椅子の座面 → 体幹 → 椅子の背（体が透けて見えるよう、薄く描く）
 
+import { BODY_FRONT } from './bodyModel';
 import { arrow, balanceOverlay, beginScene, capsule, circle, guideLine, markAlpha, SHAPE, STYLE, type Ctx, type DrawOptions } from './draw';
 import { frontAnchor, sideSign, type FrontFrame, type FrontLimb, type FrontSkeleton } from './frontRig';
 import { dir, type Vec } from './sideRig';
@@ -59,6 +60,17 @@ export function depthTone(base: string, depth: number, view: 'front' | 'back'): 
   if (depth === 0 || view !== 'back' || far === undefined) return base;
   return mixColor(base, far, FAR_FADE * Math.min(1, -depth));
 }
+// バンド（S8）の太さ：伸びるほど細く、縮むほど太く描く（2026-12-04 利用者の指示。太さが一定だと、伸びている感じがしない）。
+// 絵の上でバンドの面積が変わらないように、長さが λ 倍になると、幅を 1/λ 倍にする。
+// （本物のゴムの幅は 1/√λ 倍ほどだが、後ろから見ると伸び始めのバンドは体に隠れるので、それでは見える間の変化が小さい）
+// 元の長さは、肩幅に持ったときの両手の間（左右の肩の間）。そこより縮めても、太さは BAND_WIDTH のまま
+export const BAND_WIDTH = 0.032;
+export function bandWidth(sk: { r: Pick<FrontLimb, 'hand'>; l: Pick<FrontLimb, 'hand'> }): number {
+  const rest = 2 * BODY_FRONT.shoulderHalf;
+  const length = Math.hypot(sk.r.hand.x - sk.l.hand.x, sk.r.hand.y - sk.l.hand.y);
+  return BAND_WIDTH / Math.max(1, length / rest);
+}
+
 // 手に重なる腕のふちの丸み（半径）
 const ARM_EDGE = 0.036;
 
@@ -477,9 +489,11 @@ function figureParts(
   };
   const band = () => {
     if (!hasBand) return;
+    // 伸びるほど細く、縮むほど太く（bandWidth）
+    const w = bandWidth(sk);
     for (const [width, stroke] of [
-      [0.016 + 2 * SHAPE.outlinePx * px, STYLE.outline],
-      [0.016, STYLE.band],
+      [w + 2 * SHAPE.outlinePx * px, STYLE.outline],
+      [w, STYLE.band],
     ] as const) {
       ctx.beginPath();
       ctx.moveTo(sk.r.hand.x, sk.r.hand.y);
