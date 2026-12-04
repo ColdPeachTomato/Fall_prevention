@@ -3,7 +3,7 @@
 // ホーム画面から開いているときは出さない。
 
 import { Button } from '../app/Button';
-import { APP_NAME, INSTALL_STEPS, type Platform } from '../app/install';
+import { APP_NAME, appAddress, INSTALL_STEPS, type Platform } from '../app/install';
 
 interface Props {
   platform: Platform;
@@ -24,10 +24,19 @@ export function Welcome({ platform, first, onDone }: Props) {
           ))}
         </ol>
       </section>
+      {platform === 'androidOther' && (
+        <>
+          <p>アドレス：</p>
+          <p className="address">{appAddress()}</p>
+        </>
+      )}
       <p>ホーム画面に追加しないで使うと、しばらく使わなかったときに、メニューや記録が消えることがあります。</p>
-      <p>
-        メニューと記録は、ホーム画面の「{APP_NAME}」から開いたアプリの中に残ります。いま開いているこの画面に入れたものは、引き継がれません。
-      </p>
+      {/* iPhone では、ホーム画面のアプリと Safari は保存場所が別。Android の Chrome は同じ場所を使うので、この注意は要らない */}
+      {platform === 'ios' && (
+        <p>
+          メニューと記録は、ホーム画面の「{APP_NAME}」から開いたアプリの中に残ります。いま開いているこの画面に入れたものは、引き継がれません。
+        </p>
+      )}
       <div className="actions">
         <Button variant="secondary" onClick={onDone}>
           {first ? 'あとで追加する（このまま使う）' : '戻る'}

@@ -26,6 +26,8 @@ html {
   font-family: -apple-system, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
   -webkit-text-size-adjust: 100%;
   background: var(--bg);
+  /* Android の Chrome で、画面を下へなぞると読み込み直す操作を止める（運動中に誤って読み込み直さないため） */
+  overscroll-behavior-y: none;
 }
 
 * {
@@ -897,4 +899,13 @@ p {
 
 .steps li {
   margin: 8px 0;
+}
+
+/* Chrome で開き直すときに入れるアプリのアドレス（長押しで全体を選べる） */
+.address {
+  font-size: 18px;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
 }

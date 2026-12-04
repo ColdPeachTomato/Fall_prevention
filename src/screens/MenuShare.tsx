@@ -69,7 +69,7 @@ export function MenuShare({ menu, onBack }: Props) {
               <li>「カメラで QR を読み取る」を押し、この QR を写します。</li>
               <li>いまのメニューとの違いを確かめて、「保存する」を押します。</li>
             </ol>
-            <p>iPhone のカメラアプリでは読み込めません。必ずアプリの中で読み取ってください。</p>
+            <p>スマホのカメラアプリでは読み込めません。必ずアプリの中で読み取ってください。</p>
           </div>
         </div>
         <MenuSummary menu={menu} />

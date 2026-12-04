@@ -1,7 +1,7 @@
 // 医師用設定。現在のメニューを見て、作成・変更する。メニューを渡す（QR・印刷シート）、読み込む（QR・コード）もここから。
 // 新しいメニューに置き換える前に、いまのメニューとの違いを一覧で見せ、医師が確かめてから保存する。
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { today } from '../app/dates';
 import { EXERCISES, isSelectableInEditor } from '../data/exercises';
 import {
@@ -24,6 +24,7 @@ import { MenuSummary } from './MenuSummary';
 
 interface Props {
   menu: Menu | null;
+  backRequest: number; // 増えたら、画面の中の「戻る」と同じ所へ戻る（Android の「戻る」の操作）
   onSave: (menu: Menu) => Promise<void>;
   onReview: () => void; // 振り返りの画面へ
   onExit: () => void;
@@ -162,7 +163,7 @@ function ExerciseRow({ ex, item, onChange }: { ex: Exercise; item: DraftItem; on
   );
 }
 
-export function Doctor({ menu, onSave, onReview, onExit }: Props) {
+export function Doctor({ menu, backRequest, onSave, onReview, onExit }: Props) {
   const [mode, setMode] = useState<'view' | 'edit' | 'confirm' | 'share' | 'import'>('view');
   // 確認の画面に来る前の画面（「直す」「やめる」で戻る先）
   const [pendingFrom, setPendingFrom] = useState<'edit' | 'import'>('edit');
@@ -170,6 +171,17 @@ export function Doctor({ menu, onSave, onReview, onExit }: Props) {
   const [errors, setErrors] = useState<string[]>([]);
   const [pending, setPending] = useState<Menu | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // 「戻る」の操作。メニューを変えている途中は、変えた所を消さないよう何もしない（「変えずに戻る」を押してもらう）
+  const seenBackRequest = useRef(backRequest);
+  useEffect(() => {
+    if (backRequest === seenBackRequest.current) return;
+    seenBackRequest.current = backRequest;
+    if (mode === 'view') onExit();
+    else if (mode === 'share' || mode === 'import') setMode('view');
+    else if (mode === 'confirm') setMode(pendingFrom === 'edit' ? 'edit' : 'view');
+    // 「戻る」のときだけ動かす（mode などの変化では動かさない）
+  }, [backRequest]);
 
   if (mode === 'view') {
     return (

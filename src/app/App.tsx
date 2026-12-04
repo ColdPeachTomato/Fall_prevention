@@ -14,6 +14,7 @@ import { Review } from '../screens/Review';
 import { WalkConfirm } from '../screens/WalkConfirm';
 import { Welcome } from '../screens/Welcome';
 import { addRecord, loadMenu, loadRecords, loadSettings, requestPersistence, saveMenu, saveSettings } from '../storage/db';
+import { useBackButton, type BackResult } from './backButton';
 import { today } from './dates';
 import { currentPlatform, isStandalone } from './install';
 import { speaker } from './speech';
@@ -70,6 +71,50 @@ export function App() {
     window.scrollTo({ top: 0 });
   };
 
+  // 「戻る」（Android の戻るボタンや、画面の端をなぞる操作）で、運動中は一時停止にする（2026-12-04 利用者の指示）。
+  // 医師用の設定では、画面の中の「戻る」と同じ所へ戻る。数を増やして、それぞれの画面に知らせる
+  const [pauseRequest, setPauseRequest] = useState(0);
+  const [doctorBackRequest, setDoctorBackRequest] = useState(0);
+
+  const finishWelcome = async (first: boolean) => {
+    if (first) {
+      await saveSettings({ welcomeSeen: true });
+      await reload();
+    }
+    setScreen({ name: 'home' });
+  };
+
+  const onBack = (): BackResult => {
+    switch (screen.name) {
+      case 'home':
+        return 'leave';
+      case 'player':
+        setPauseRequest((n) => n + 1);
+        return 'stay';
+      case 'end':
+        // きつさと転倒・ヒヤリを記録する前に、離れない
+        return 'stay';
+      case 'doctor':
+        setDoctorBackRequest((n) => n + 1);
+        return 'stay';
+      case 'review':
+        if (screen.from === 'doctor') {
+          setScreen({ name: 'doctor' });
+          return 'stay';
+        }
+        setScreen({ name: 'home' });
+        return 'leave';
+      case 'welcome':
+        void finishWelcome(screen.first);
+        return 'leave';
+      default:
+        // 開始前チェック、お知らせ、歩いた、暗証番号：ホームへ戻る
+        setScreen({ name: 'home' });
+        return 'leave';
+    }
+  };
+  useBackButton(screen.name !== 'home', onBack);
+
   const save = async (record: SessionRecord) => {
     await addRecord(record);
     await reload();
@@ -112,13 +157,7 @@ export function App() {
         <Welcome
           platform={currentPlatform()}
           first={screen.first}
-          onDone={async () => {
-            if (screen.first) {
-              await saveSettings({ welcomeSeen: true });
-              await reload();
-            }
-            home();
-          }}
+          onDone={() => finishWelcome(screen.first)}
         />
       );
 
@@ -152,6 +191,7 @@ export function App() {
         <Player
           menu={menu}
           kind={screen.kind}
+          pauseRequest={pauseRequest}
           onFinish={(completed) => setScreen({ name: 'end', kind: screen.kind, completed })}
           onStop={(stopped, completed) => setScreen({ name: 'end', kind: screen.kind, completed, stopped })}
         />
@@ -208,6 +248,7 @@ export function App() {
       return (
         <Doctor
           menu={menu}
+          backRequest={doctorBackRequest}
           onSave={async (m) => {
             await saveMenu(m, new Date().toISOString());
             await reload();

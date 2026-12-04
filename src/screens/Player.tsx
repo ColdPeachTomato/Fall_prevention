@@ -20,6 +20,7 @@ import { STOP_REASONS } from '../safety/texts';
 interface Props {
   menu: Menu;
   kind: SessionKind;
+  pauseRequest: number; // 増えたら一時停止にする（「戻る」の操作）
   onFinish: (completed: string[]) => void;
   onStop: (stopped: { ex: string; reason: StopReason }, completed: string[]) => void;
 }
@@ -33,7 +34,7 @@ function variantOf(exId: string, level: number) {
   return { ex, variant };
 }
 
-export function Player({ menu, kind, onFinish, onStop }: Props) {
+export function Player({ menu, kind, pauseRequest, onFinish, onStop }: Props) {
   const steps = useMemo(() => buildSessionSteps(menu, kind), [menu, kind]);
   const itemCount = kind === 'standard' ? menu.standard.length : menu.short.length;
   const levelOf = useMemo(() => {
@@ -53,6 +54,15 @@ export function Player({ menu, kind, onFinish, onStop }: Props) {
 
   const step: Step | undefined = steps[index];
   const duration = step ? stepSeconds(step) : null;
+
+  // 「戻る」の操作で一時停止にする。中止にはしない（うっかり触れても運動が途切れないように）。
+  // 時間で進まない画面（つかまる所の確認）では何もしない（一時停止が見えないまま次の手順に持ち越されるため）
+  const seenPauseRequest = useRef(pauseRequest);
+  useEffect(() => {
+    if (pauseRequest === seenPauseRequest.current) return;
+    seenPauseRequest.current = pauseRequest;
+    if (duration !== null) setPaused(true);
+  }, [pauseRequest, duration]);
 
   const advance = useCallback(() => {
     const current = steps[index];
