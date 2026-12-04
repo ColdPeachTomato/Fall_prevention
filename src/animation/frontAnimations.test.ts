@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { getExercise } from '../data/exercises';
 import { BODY, BODY_FRONT, FRONT_CHANNELS, FRONT_VECTORS } from './bodyModel';
-import { BAND_WIDTH, bandWidth, depthTone, FAR_FADE, faceShift, HAND_HIDDEN_LIMIT, handBite, mixColor, NEAR_SHADE, shadeByDepth, thighInset } from './drawFront';
+import { BAND_FADE, BAND_FULL_STRETCH, BAND_THINNING, BAND_WIDTH, bandFade, bandWidth, depthTone, FAR_FADE, faceShift, HAND_HIDDEN_LIMIT, handBite, mixColor, NEAR_SHADE, shadeByDepth, thighInset } from './drawFront';
 import { computeFrontFrame, frontFootContact, type FrontFrame } from './frontRig';
 import { ANIMATIONS, getAnimation } from './registry';
 import type { Vec } from './sideRig';
@@ -771,8 +771,8 @@ describe('S8 肩甲骨寄せ（動きの仕様との照合）', () => {
   });
 });
 
-// バンドが伸びている感じを出すため、伸びるほど細く、縮むほど太く描く（2026-12-04 利用者の指示）
-describe('S8 バンドの太さ（伸びるほど細く、縮むほど太く）', () => {
+// バンドが伸びている感じを出すため、伸びるほど細く、縮むほど太く描く。色も、伸びるほど少し薄く（2026-12-04 利用者の指示）
+describe('S8 バンドの太さと色（伸びるほど細く薄く、縮むと太く元の色に）', () => {
   const rest = 2 * BODY_FRONT.shoulderHalf; // 肩幅に持ったときの、両手の間
   const span = (f: FrontFrame) => dist(f.sk.r.hand, f.sk.l.hand);
 
@@ -787,18 +787,48 @@ describe('S8 バンドの太さ（伸びるほど細く、縮むほど太く）'
       for (let i = 1; i < sorted.length; i++) {
         expect(bandWidth(sorted[i]!.sk), at(sorted[i]!)).toBeLessThanOrEqual(bandWidth(sorted[i - 1]!.sk) + 1e-12);
       }
-      // 伸ばしている間は、絵の上の面積（幅 × 長さ）が変わらない
+      // 伸ばしている間は、両手の間が肩幅の λ 倍なら、幅は 1/λ^BAND_THINNING 倍
       for (const f of frames) {
-        if (span(f) > rest) expect(bandWidth(f.sk) * span(f), at(f)).toBeCloseTo(BAND_WIDTH * rest, 9);
+        if (span(f) > rest) expect(bandWidth(f.sk), at(f)).toBeCloseTo(BAND_WIDTH / (span(f) / rest) ** BAND_THINNING, 12);
       }
-      // 引き広げきったときは、はっきり細い（始めの 3 割ほど）
-      expect(bandWidth(sorted[sorted.length - 1]!.sk)).toBeLessThan(BAND_WIDTH * 0.35);
+      // 引き広げきったときは、はっきり細い。体の横から見え始めたころ（両手の間が肩幅の 1.5 倍）の 3 割より細い
+      // （1/λ では 4 割ほどで、変わり方が弱かった。2026-12-04 利用者の指摘）
+      const thinnest = bandWidth(sorted[sorted.length - 1]!.sk);
+      const hand = (x: number) => ({ hand: { x, y: 0.5 } });
+      const emerging = bandWidth({ r: hand(0.75 * rest), l: hand(-0.75 * rest) });
+      expect(thinnest / emerging).toBeLessThan(0.3);
+      // それでも、線として見える太さは残す（いちばん小さい運動画面で 2px ほど）
+      expect(thinnest).toBeGreaterThan(0.006);
+    });
+
+    it(`${id}：色は、伸びるほど少し薄く、縮めると元の色に戻る`, () => {
+      const frames = framesOf(frontAnim(id));
+      // 肩幅に持っている始めと終わりは、元の色
+      expect(bandFade(frames[0]!.sk)).toBe(0);
+      expect(bandFade(frames[frames.length - 1]!.sk)).toBe(0);
+      // 両手の間が広いほど薄い（伸びた分に比例する）
+      const sorted = [...frames].sort((a, b) => span(a) - span(b));
+      for (let i = 1; i < sorted.length; i++) {
+        expect(bandFade(sorted[i]!.sk), at(sorted[i]!)).toBeGreaterThanOrEqual(bandFade(sorted[i - 1]!.sk) - 1e-12);
+      }
+      // 引き広げきったときに、いちばん薄い。「少し」なので、白に半分も近づけない（緑のまま）
+      const palest = bandFade(sorted[sorted.length - 1]!.sk);
+      expect(palest).toBeGreaterThan(BAND_FADE * 0.95);
+      expect(palest).toBeLessThanOrEqual(BAND_FADE);
+      expect(BAND_FADE).toBeLessThan(0.5);
     });
   }
 
-  it('肩幅より狭くしても、始めより太くはならない', () => {
+  it('肩幅より狭くしても、始めより太くはならず、色も元のまま', () => {
     const hand = (x: number) => ({ hand: { x, y: 0.5 } });
     expect(bandWidth({ r: hand(0.05), l: hand(-0.05) })).toBe(BAND_WIDTH);
+    expect(bandFade({ r: hand(0.05), l: hand(-0.05) })).toBe(0);
+  });
+
+  it('伸ばしすぎても、薄さは BAND_FADE まで', () => {
+    const hand = (x: number) => ({ hand: { x, y: 0.5 } });
+    const far = 0.6 * BAND_FULL_STRETCH * rest;
+    expect(bandFade({ r: hand(far), l: hand(-far) })).toBe(BAND_FADE);
   });
 });
 

@@ -61,14 +61,29 @@ export function depthTone(base: string, depth: number, view: 'front' | 'back'): 
   return mixColor(base, far, FAR_FADE * Math.min(1, -depth));
 }
 // バンド（S8）の太さ：伸びるほど細く、縮むほど太く描く（2026-12-04 利用者の指示。太さが一定だと、伸びている感じがしない）。
-// 絵の上でバンドの面積が変わらないように、長さが λ 倍になると、幅を 1/λ 倍にする。
-// （本物のゴムの幅は 1/√λ 倍ほどだが、後ろから見ると伸び始めのバンドは体に隠れるので、それでは見える間の変化が小さい）
+// 両手の間が肩幅の λ 倍になると、幅を 1/λ^BAND_THINNING 倍にする。
+// 本物のゴムの幅は 1/√λ 倍ほどだが、後ろから見ると伸び始めのバンドは体に隠れていて、見える間の変化が小さくなる。
+// 1/λ（絵の上の面積が変わらない）でもまだ弱かったので、さらに強めた（2026-12-04 利用者の指摘）。
+// 引き広げきったときに、線として見える太さは残す（テストで確かめる）。
 // 元の長さは、肩幅に持ったときの両手の間（左右の肩の間）。そこより縮めても、太さは BAND_WIDTH のまま
-export const BAND_WIDTH = 0.032;
-export function bandWidth(sk: { r: Pick<FrontLimb, 'hand'>; l: Pick<FrontLimb, 'hand'> }): number {
+export const BAND_WIDTH = 0.045;
+export const BAND_THINNING = 1.5;
+type BandHands = { r: Pick<FrontLimb, 'hand'>; l: Pick<FrontLimb, 'hand'> };
+// バンドの伸び（両手の間が、肩幅の何倍か）。肩幅より縮めたときは 1
+export function bandStretch(sk: BandHands): number {
   const rest = 2 * BODY_FRONT.shoulderHalf;
   const length = Math.hypot(sk.r.hand.x - sk.l.hand.x, sk.r.hand.y - sk.l.hand.y);
-  return BAND_WIDTH / Math.max(1, length / rest);
+  return Math.max(1, length / rest);
+}
+export function bandWidth(sk: BandHands): number {
+  return BAND_WIDTH / bandStretch(sk) ** BAND_THINNING;
+}
+// バンドの色：伸びるほど少し薄く（白に近づける）、縮めると元の色に戻る（2026-12-04 利用者の指示）。
+// 伸びた分に比例させる：肩幅に持ったとき 0、引き広げきったとき（両手の間が肩幅の BAND_FULL_STRETCH 倍。S8 の形）で BAND_FADE
+export const BAND_FADE = 0.45;
+export const BAND_FULL_STRETCH = 3.6;
+export function bandFade(sk: BandHands): number {
+  return BAND_FADE * Math.min(1, (bandStretch(sk) - 1) / (BAND_FULL_STRETCH - 1));
 }
 
 // 手に重なる腕のふちの丸み（半径）
@@ -489,11 +504,11 @@ function figureParts(
   };
   const band = () => {
     if (!hasBand) return;
-    // 伸びるほど細く、縮むほど太く（bandWidth）
+    // 伸びるほど細く、少し薄い色に。縮むと太く、元の色に戻る（bandWidth、bandFade）
     const w = bandWidth(sk);
     for (const [width, stroke] of [
       [w + 2 * SHAPE.outlinePx * px, STYLE.outline],
-      [w, STYLE.band],
+      [w, mixColor(STYLE.band, '#ffffff', bandFade(sk))],
     ] as const) {
       ctx.beginPath();
       ctx.moveTo(sk.r.hand.x, sk.r.hand.y);
