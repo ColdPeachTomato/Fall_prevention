@@ -22,7 +22,7 @@
 }
 
 html {
-  font: -apple-system-body; /* iPhone の文字サイズ設定に従う */
+  font: -apple-system-body; /* iPhone の文字サイズ設定に従う（Android の Chrome では無効。index.html の text-scale が代わりをする） */
   font-family: -apple-system, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
   -webkit-text-size-adjust: 100%;
   background: var(--bg);
@@ -903,7 +903,7 @@ p {
 
 /* Chrome で開き直すときに入れるアプリのアドレス（長押しで全体を選べる） */
 .address {
-  font-size: 18px;
+  font-size: max(18px, 1.1rem);
   font-weight: bold;
   overflow-wrap: anywhere;
   user-select: all;
